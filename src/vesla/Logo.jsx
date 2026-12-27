@@ -7,10 +7,9 @@ export const MARK = 'M621.567 -302.349C616.899 -302.349 612.822 -304.886 610.64 
 export const Mark = (props) => <svg viewBox="606.27 -324.91 31.34 31.89" fill="currentColor" aria-hidden="true" {...props}><path d={MARK} /></svg>;
 
 // The brandbook draws the name in Russian only. Other languages set it in the site's own bold type, at the same size.
-const NAMES = {
-  hy: { word: 'սուշիվյոսլա', width: 184, top: 23.4, bottom: 7.8 },
-  en: { word: 'sushivesla', width: 157, top: 24.2, bottom: 0.4 },
-};
+// Armenian uses the Latin name too.
+const LATIN = { word: 'sushivesla', width: 157, top: 24.2, bottom: 0.4 };
+const NAMES = { hy: LATIN, en: LATIN };
 const Name = ({ word, width }) => (
   <text x="0" y="0" fontSize="30.5" fontWeight="700" textLength={width} lengthAdjust="spacingAndGlyphs">{word}</text>
 );
