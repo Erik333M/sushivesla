@@ -129,7 +129,7 @@ main + footer { margin-top: clamp(40px, 8vw, 120px); } main:has(.facts, .tall) +
 .dish h1 { font-size: clamp(2.1rem, 4.4vw, 4rem); margin-block: 6px 12px; overflow-wrap: break-word; }
 .dish .row { margin-block: 22px; }
 .small.small { font-size: 1.05rem; color: var(--ink); letter-spacing: 0; margin-bottom: 8px; } .ingredients { white-space: pre-line; max-width: 34em; }
-.plate { position: relative; aspect-ratio: 1; display: grid; place-items: center; } .plate .sun { inset: 9%; } .plate img { position: relative; width: 94%; }
+.plate { position: relative; z-index: 3; aspect-ratio: 1; display: grid; place-items: center; } .plate .sun { inset: 9%; } .plate img { position: relative; width: 94%; }
 
 .order { padding-block: 36px 20px; display: grid; grid-template-columns: 1.4fr 1fr; gap: clamp(30px, 6vw, 90px); align-items: start; } .order .btn { margin-top: 18px; }
 .lines li { display: grid; grid-template-columns: 72px 1fr auto 6.4em; align-items: center; gap: 14px; padding-block: 10px; border-bottom: 1px solid var(--line); }
@@ -147,7 +147,7 @@ main + footer { margin-top: clamp(40px, 8vw, 120px); } main:has(.facts, .tall) +
   .gather-stage { grid-template-columns: 1fr; align-content: center; gap: 26px; } .board { width: min(100%, 60vh); margin-inline: auto; }
   .tiles { grid-template-columns: 1fr 1fr; gap: 10px; } .tiles a { height: 178px; padding: 16px; border-radius: 20px; } .tiles h3 { font-size: 1.15rem; } .tiles img { width: 130px; right: -14px; bottom: -18px; } .tiles span { font-size: 0.88rem; }
   .dish-grid, .order { grid-template-columns: 1fr; } .plate { max-width: 330px; width: 100%; margin-inline: auto; }
-  .cards { grid-template-columns: 1fr 1fr; gap: 28px 14px; }
+  .cards { grid-template-columns: 1fr 1fr; gap: 28px 14px; } .card h3 { font-size: min(1.06rem, 4.1vw); }
   .lines li { grid-template-columns: 56px 1fr auto; } .lines b { grid-column: 2; grid-row: 2; text-align: left; } .lines .counter { grid-column: 3; grid-row: 1 / span 2; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } .gather { height: auto; } .board img { transform: none !important; } }
