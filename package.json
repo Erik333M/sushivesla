@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "start": "node server/index.js",
+    "test": "node --test"
   },
   "dependencies": {
     "@fontsource-variable/montserrat": "^6.0.0",
@@ -16,6 +18,7 @@
     "@fontsource/zen-kaku-gothic-new": "^6.0.0",
     "@fontsource/zen-maru-gothic": "^6.0.0",
     "@reduxjs/toolkit": "^2.6.1",
+    "express": "^5.3.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-redux": "^9.1.2",

@@ -1,39 +1,31 @@
 import { configureStore, createSelector, createSlice } from '@reduxjs/toolkit';
-import menu from './menu.json';
+import { useSelector } from 'react-redux';
+import { api } from './api';
+import builtIn from './menu.json';
+import { PRIZES, today } from './rules';
 
-export const { cats, items } = menu;
-export const dishes = Object.fromEntries(items.map((d) => [d.id, d]));
 const KEY = 'sushivesla';
-
-// The prize wheel. `off` is a percentage off the dishes, `dish` a free portion of that dish, `art` its picture on the wheel.
-// SLICES lists the wheel clockwise; repeat a prize to make it more likely.
-export const PRIZES = {
-  off5: { off: 5 },
-  off10: { off: 10 },
-  fries: { dish: 'kartofel-fri-standard', art: '/wheel-fries.webp' },
-  tempura: { dish: 'krevetki-v-tempure', art: '/wheel-tempura.webp' },
-};
-export const SLICES = ['off10', 'fries', 'off5', 'tempura', 'off10', 'fries', 'off5', 'tempura'];
-export const today = () => new Date().toLocaleDateString('sv');
 
 function restore() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY)) ?? {};
+    const { id, day, token } = saved.prize ?? {};
     return {
-      prize: Object.hasOwn(PRIZES, saved.prize?.id ?? '') && saved.prize.day === today() ? { id: saved.prize.id, day: saved.prize.day } : null,
+      prize: Object.hasOwn(PRIZES, id ?? '') && day === today() && token ? { id, day, token } : null,
       lang: ['hy', 'ru', 'en'].includes(saved.lang) ? saved.lang : 'hy',
-      order: Object.fromEntries(
-        Object.entries(saved.order ?? {}).filter(([id, n]) => Object.hasOwn(dishes, id) && Number.isInteger(n) && n > 0 && n < 100),
-      ),
+      order: Object.fromEntries(Object.entries(saved.order ?? {}).filter(([, n]) => Number.isInteger(n) && n > 0 && n < 100)),
+      last: typeof saved.last === 'string' ? saved.last : null,
     };
   } catch {
-    return { lang: 'hy', order: {}, prize: null };
+    return { lang: 'hy', order: {}, prize: null, last: null };
   }
 }
 const saved = restore();
 
 const lang = createSlice({ name: 'lang', initialState: saved.lang, reducers: { setLang: (_, { payload }) => payload } });
 const prize = createSlice({ name: 'prize', initialState: saved.prize, reducers: { setPrize: (_, { payload }) => payload } });
+// The address of the customer's latest order, so they can find it again.
+const last = createSlice({ name: 'last', initialState: saved.last, reducers: { setLast: (_, { payload }) => payload } });
 const order = createSlice({
   name: 'order',
   initialState: saved.order,
@@ -45,36 +37,57 @@ const order = createSlice({
       if (state[id] > 1) state[id] -= 1;
       else delete state[id];
     },
+    drop(state, { payload: ids }) {
+      ids.forEach((id) => delete state[id]);
+    },
     clear: () => ({}),
   },
+});
+// The page opens with the menu built into it. If the restaurant has edited the menu, the edited one replaces it at once.
+const menu = createSlice({
+  name: 'menu',
+  initialState: { ...builtIn, loaded: false },
+  reducers: { setMenu: (state, { payload }) => (payload.version ? { cats: payload.cats, items: payload.items, loaded: true } : { ...state, loaded: true }) },
 });
 
 export const { setPrize } = prize.actions;
 export const { setLang } = lang.actions;
-export const { add, remove, clear } = order.actions;
-export const store = configureStore({ reducer: { lang: lang.reducer, order: order.reducer, prize: prize.reducer } });
+export const { setLast } = last.actions;
+export const { add, remove, drop, clear } = order.actions;
+export const { setMenu } = menu.actions;
+export const store = configureStore({ reducer: { lang: lang.reducer, order: order.reducer, prize: prize.reducer, last: last.reducer, menu: menu.reducer } });
 
 store.subscribe(() => {
   try {
-    localStorage.setItem(KEY, JSON.stringify(store.getState()));
+    const { menu: _, ...mine } = store.getState();
+    localStorage.setItem(KEY, JSON.stringify(mine));
   } catch {
     // Private mode: the order just lasts until the tab closes.
   }
 });
 
-// Delivery terms published on yerevan.sushivesla.org.
-export const DELIVERY = { fee: 1150, freeAbove: 5500 };
+// `fresh` skips copies kept on the way, for when the server says the menu has just changed.
+export const loadMenu = (fresh) => api(fresh ? `/menu?at=${Date.now()}` : '/menu').catch(() => ({ version: 0 })).then((m) => { store.dispatch(setMenu(m)); });
 
-export const selectOrder = createSelector([(s) => s.order, (s) => s.prize], (list, won) => {
-  const lines = Object.entries(list).map(([id, count]) => ({ ...dishes[id], count }));
-  const total = lines.reduce((n, l) => n + l.count * l.price, 0);
-  const prize = won?.day === today() ? { id: won.id, ...PRIZES[won.id] } : null;
+const selectMenu = createSelector([(s) => s.menu], ({ cats, items, loaded }) => {
+  const count = (list) => new Set(list.map((d) => d.page ?? d.id)).size; // two sizes of one dish are one dish
+  return {
+    items, loaded,
+    cats: cats.filter((c) => items.some((d) => d.cat === c.id)),
+    dishes: Object.fromEntries(items.map((d) => [d.id, d])),
+    counts: [count(items), count(items.filter((d) => /^(hot-)?rolls$/.test(d.cat))), count(items.filter((d) => d.cat === 'sets'))],
+  };
+});
+export const useMenu = () => useSelector(selectMenu);
+
+export const selectOrder = createSelector([(s) => s.order, (s) => s.prize, selectMenu], (list, won, { dishes }) => {
+  const known = Object.entries(list).filter(([id]) => dishes[id]).map(([id, count]) => ({ ...dishes[id], count }));
+  const lines = known.filter((l) => !l.out);
   return {
     lines,
-    prize,
-    saved: prize?.off ? Math.round((total * prize.off) / 100) : 0,
-    total,
+    gone: known.filter((l) => l.out),
+    prize: won?.day === today() && won.token !== 'used' ? won : null,
+    total: lines.reduce((n, l) => n + l.count * l.price, 0),
     count: lines.reduce((n, l) => n + l.count, 0),
-    delivery: total > DELIVERY.freeAbove ? 0 : DELIVERY.fee,
   };
 });

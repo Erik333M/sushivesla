@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Wave, useTitle } from './Layout';
-import { Counter, photo } from './Dish';
+import { Counter, art as photo } from './Dish';
 import { Mark, Word } from './Logo';
 import Water from './Water';
 import { useScrolled } from './scroll';
-import { cats, dishes, items } from './store';
-import { SITE, amd, useText } from './text';
+import { useMenu } from './store';
+import { PICKUP_OFF } from './rules';
+import { amd, useText } from './text';
 
 const SHOW = [
   ['roll-drakon', 'green', { hy: 'Դրակոն', ru: 'Дракон', en: 'Dragon' }, ['roll-klassicheskaya-filadelfiya', 'sushi-ugor', 'roll-savayaki']],
@@ -16,17 +17,20 @@ const SHOW = [
 ];
 
 function Showcase() {
+  const { dishes } = useMenu();
+  const show = SHOW.filter(([id]) => dishes[id] && !dishes[id].out);
   const { t, lang, name, size } = useText();
   const box = useRef(null);
   const [at, setAt] = useState(0);
-  useScrolled(box, (p) => setAt(Math.min(SHOW.length - 1, Math.floor(p * SHOW.length))));
-  return (
-    <section ref={box} className="show" style={{ '--n': SHOW.length }}>
-      <div className={`stage ${SHOW[at][1]}`}>
-        {SHOW.map(([id, tone, word, floats], i) => {
+  useScrolled(box, (p) => setAt(Math.max(0, Math.min(show.length - 1, Math.floor(p * show.length)))));
+  const now = Math.min(at, show.length - 1); // the menu may get shorter while the page is open
+  return show.length > 0 && (
+    <section ref={box} className="show" style={{ '--n': show.length }}>
+      <div className={`stage ${show[now][1]}`}>
+        {show.map(([id, tone, word, floats], i) => {
           const dish = dishes[id];
           return (
-            <article key={id} className={i === at ? 'on' : i < at ? 'gone' : 'next'} inert={i === at ? undefined : ''}>
+            <article key={id} className={i === now ? 'on' : i < now ? 'gone' : 'next'} inert={i === now ? undefined : ''}>
               <span className="ghost" aria-hidden="true">{word[lang]}</span>
               <span className="sun" />
               {tone === 'green' && <img className="leaf" src="/leaf.webp" alt="" width="886" height="965" />}
@@ -41,7 +45,7 @@ function Showcase() {
             </article>
           );
         })}
-        <div className="dots" aria-hidden="true">{SHOW.map(([id], i) => <i key={id} className={i === at ? 'on' : ''} />)}</div>
+        <div className="dots" aria-hidden="true">{show.map(([id], i) => <i key={id} className={i === now ? 'on' : ''} />)}</div>
       </div>
     </section>
   );
@@ -53,6 +57,7 @@ const LOOSE = [[-46, -34, -80], [-14, -48, 60], [20, -42, -50], [48, -30, 95], [
 
 function Gather() {
   const { t } = useText();
+  const { counts } = useMenu();
   const box = useRef(null);
   const board = useRef(null);
   useScrolled(box, (p) => {
@@ -71,7 +76,7 @@ function Gather() {
         </div>
         <div className="gather-text">
           <h2>{t.gather}</h2>
-          <p>{t.gatherText}</p>
+          <p>{t.gatherText(counts[1])}</p>
           <Link className="btn over" to="/menu#rolls">{t.seeRolls}</Link>
         </div>
       </div>
@@ -86,19 +91,21 @@ const LANE = [
 
 // Scrolling down moves this row of panels sideways.
 function Lane() {
+  const { cats, items } = useMenu();
+  const lane = LANE.filter(([id]) => cats.some((c) => c.id === id));
   const { t, name } = useText();
   const box = useRef(null);
   const row = useRef(null);
   useScrolled(box, (p) => {
     const el = row.current;
     el.style.transform = `translateX(${-p * (el.scrollWidth - innerWidth)}px)`;
-    [...el.children].forEach((panel, i) => panel.style.setProperty('--off', (i - p * (LANE.length - 1)).toFixed(3)));
+    [...el.children].forEach((panel, i) => panel.style.setProperty('--off', (i - p * (el.children.length - 1)).toFixed(3)));
   });
   return (
-    <section ref={box} className="lane" style={{ '--n': LANE.length }} aria-label={t.swipe}>
+    <section ref={box} className="lane" style={{ '--n': lane.length }} aria-label={t.swipe}>
       <div className="lane-view">
         <div ref={row} className="lane-row">
-          {LANE.map(([id, dish, tone]) => {
+          {lane.map(([id, dish, tone]) => {
             const cat = cats.find((c) => c.id === id);
             return (
               <Link key={id} className={`panel ${tone}`} to={`/menu#${id}`}>
@@ -116,6 +123,7 @@ function Lane() {
 }
 
 function Numbers() {
+  const { counts } = useMenu();
   const { t } = useText();
   const box = useRef(null);
   const [go, setGo] = useState(false);
@@ -126,7 +134,7 @@ function Numbers() {
   }, []);
   return (
     <section ref={box} className={`wrap numbers ${go ? 'go' : ''}`}>
-      <dl>{t.numbers.map(([n, what], i) => <div key={n} style={{ '--i': i }}><dt>{what}</dt><dd><span>{n}</span></dd></div>)}</dl>
+      <dl>{t.numbers(...counts).map(([n, what], i) => <div key={i} style={{ '--i': i }}><dt>{what}</dt><dd><span>{n}</span></dd></div>)}</dl>
     </section>
   );
 }
@@ -135,12 +143,12 @@ function BigSet() {
   const { t, name } = useText();
   const box = useRef(null);
   const art = useRef(null);
-  const dish = dishes['set-sushivesla'];
+  const dish = useMenu().dishes['set-sushivesla'];
   useScrolled(box, (_, rect) => {
     const p = Math.max(-1, Math.min(1, (rect.top + rect.height / 2 - innerHeight / 2) / innerHeight));
     art.current.style.transform = `rotate(${p * 26}deg) scale(${1.08 - Math.abs(p) * 0.25})`;
   });
-  return (
+  return dish && !dish.out && (
     <section ref={box} className="big-set red">
       <Wave className="from-white top-wave" />
       <div className="big-art"><span className="sun" /><img ref={art} src="/menu/large/set-sushivesla.webp" alt="" width="1000" height="560" loading="lazy" /></div>
@@ -162,6 +170,7 @@ const Ribbon = ({ words }) => (
 );
 
 export default function Home() {
+  const { cats, items } = useMenu();
   const { t, name } = useText();
   const hero = useRef(null);
   useTitle('');
@@ -203,7 +212,7 @@ export default function Home() {
         <div className="wrap">
           <h2>{t.delivery}</h2>
           <dl className="over">{t.facts.map(([big, small]) => <div key={small}><dt>{small}</dt><dd>{big}</dd></div>)}</dl>
-          <a className="pickup over" href={SITE} target="_blank" rel="noreferrer">{t.pickup}</a>
+          <Link className="pickup over" to="/menu">{t.pickup(PICKUP_OFF)}</Link>
         </div>
       </section>
     </>

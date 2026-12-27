@@ -5,7 +5,7 @@ import { Logo, Mark } from './Logo';
 import Wheel from './Wheel';
 import Swim, { still } from './Swim';
 import { selectOrder, setLang } from './store';
-import { LANGS, MAP, PHONE, SITE, amd, useText } from './text';
+import { LANGS, MAP, PHONE, amd, useText } from './text';
 
 export function useTitle(title) {
   const { t } = useText();
@@ -66,7 +66,6 @@ function Footer() {
       <div className="wrap foot-line">
         <Link to="/menu">{t.menu}</Link>
         <Link to="/order">{t.order}</Link>
-        <a href={SITE} target="_blank" rel="noreferrer">sushivesla.org</a>
         <a href={`tel:${PHONE.replace(/ /g, '')}`}>{PHONE}</a>
       </div>
     </footer>
@@ -90,7 +89,7 @@ export default function Layout() {
       <Swim paused={paused} calm={calm} />
       <main id="content"><Outlet /></main>
       <Footer />
-      {count > 0 && pathname.replace(/\/$/, '') !== '/order' && (
+      {count > 0 && !pathname.startsWith('/order') && (
         <Link className="bar" to="/order"><span>{count} · {amd(total)}</span><b>{t.review}</b></Link>
       )}
       {/* Fresh loads all share the key "default", so tell them apart by address. */}

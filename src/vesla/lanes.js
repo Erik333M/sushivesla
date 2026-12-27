@@ -1,6 +1,6 @@
 // Finds the empty stripes of the page: full-width bands with no words, prices or buttons in them.
 // The fish swims only there, on every page, in every language and at every screen size.
-const WORDS = 'main :is(h1, h2, h3, p, dt, dd, b, pre, .btn, .more, .plus, .counter, .pills li, .pickup, .lines li)';
+const WORDS = 'main :is(h1, h2, h3, p, dt, dd, b, pre, .btn, .more, .plus, .counter, .pills li, .pickup, .lines li, .stages li)';
 // These sections cover the fish with their own colour.
 const SOLID = 'main :is(.show, .lane, .big-set, .ribbon, .finish, .chips), footer';
 

@@ -8,6 +8,7 @@ export function useScrolled(ref, onChange) {
     let frame = 0;
     const read = () => {
       frame = 0;
+      if (!ref.current) return; // the section is not on the page
       const box = ref.current.getBoundingClientRect();
       report.current(Math.max(0, Math.min(1, -box.top / Math.max(1, box.height - innerHeight))), box);
     };

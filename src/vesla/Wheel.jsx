@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
-import { PRIZES, SLICES, setPrize, today } from './store';
+import { api } from './api';
+import { PRIZES, SLICES, today } from './rules';
+import { setPrize } from './store';
 import { useText } from './text';
 
 const STEP = 360 / SLICES.length;
@@ -68,22 +70,34 @@ export default function Wheel({ calm }) {
   const [open, setOpen] = useState(false);
   const [angle, setAngle] = useState(() => (prize ? -SLICES.indexOf(prize.id) * STEP : 0));
   const [spinning, setSpinning] = useState(false);
+  const [problem, setProblem] = useState('');
   const won = prize?.day === today() ? prize.id : null;
 
   const spin = async () => {
     if (won || spinning) return;
-    // Every slice has the same chance. The prize is saved at once, so closing the window does not lose it.
-    const i = Math.floor(Math.random() * SLICES.length);
+    setSpinning(true);
+    setProblem('');
+    // The server draws the slice and signs the prize; the wheel only shows it.
+    let drawn;
+    try {
+      drawn = await api('/spin', { method: 'POST', body: {} });
+    } catch (err) {
+      setProblem(err.code);
+      setSpinning(false);
+      return;
+    }
+    const i = drawn.slice;
     const rest = -i * STEP + (Math.random() - 0.5) * STEP * 0.7;
     const end = (Math.ceil(angle / 360) + 7) * 360 + rest;
     setAngle(end);
-    dispatch(setPrize({ id: SLICES[i], day: today() }));
-    if (calm) {
+    // Saved at once, so closing the window does not lose it.
+    dispatch(setPrize({ id: drawn.id, day: drawn.day, token: drawn.token }));
+    if (calm || !box.current.open) {
+      setSpinning(false);
       engine.current?.turnTo(end);
       return;
     }
     const mine = ++run.current;
-    setSpinning(true);
     await (engine.current ? engine.current.spinTo(end, SPIN) : new Promise((done) => { setTimeout(done, SPIN); }));
     if (mine === run.current) setSpinning(false);
   };
@@ -102,7 +116,7 @@ export default function Wheel({ calm }) {
           <h2 id="wheel-title">{t.wheel}</h2>
           {open && <Stage calm={calm} angle={angle} engine={engine} />}
           <div role="status">
-            {won && !spinning ? <><p className="won">{t.won(t.prizeNames[won])}</p><p>{t.wonText}</p></> : <p>{t.wheelText}</p>}
+            {won && !spinning ? <><p className="won">{t.won(t.prizeNames[won])}</p><p>{prize.token === 'used' ? t.usedText : t.wonText}</p></> : <p>{problem ? t.problems[problem] ?? t.problems.server : t.wheelText}</p>}
           </div>
           {won && !spinning
             ? <Link className="btn" to="/order" onClick={() => box.current.close()}>{t.review}</Link>
