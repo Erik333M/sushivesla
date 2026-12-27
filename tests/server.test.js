@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { after, describe, test } from 'node:test';
 import { createApp } from '../server/app.js';
-import { local, upstash } from '../server/db.js';
+import { local, openDb, upstash } from '../server/db.js';
 import { SLICES, cleanPhone, isOpen, priceOrder } from '../src/vesla/rules.js';
 
 const servers = [];
@@ -227,10 +227,13 @@ for (const [kind, open] of [['local storage', async () => local()], ['web storag
 
 test('without a database or password the server says so and stays closed', async () => {
   const none = await start(null);
-  assert.equal((await none.call('POST', '/orders', order())).body.error, 'setup');
+  assert.deepEqual((await none.call('POST', '/orders', order())).body, { error: 'setup', missing: ['database'] });
   const open = await start(local(), { password: '' });
   assert.equal((await open.call('GET', '/admin/orders')).status, 503);
-  assert.equal((await open.call('POST', '/admin/login', { password: '' })).status, 503);
+  assert.deepEqual((await open.call('POST', '/admin/login', { password: '' })).body.missing, ['ADMIN_PASSWORD']);
+  assert.equal(openDb({ VERCEL: '1', REDIS_URL: 'x' }), null);
+  assert.equal(openDb({ VERCEL: '1', KV_REST_API_URL: 'x' }), null);
+  for (const p of ['KV_REST_API', 'UPSTASH_REDIS_REST', 'SUSHI_KV_REST_API']) assert.ok(openDb({ VERCEL: '1', [`${p}_URL`]: 'x', [`${p}_TOKEN`]: 'y' }), p);
 });
 
 test('a broken database gives a plain error, not details', async () => {

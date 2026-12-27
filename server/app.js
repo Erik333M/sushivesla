@@ -10,7 +10,7 @@ const LANGS = ['hy', 'ru', 'en'];
 
 // Problems carry a short code; the site and the admin show their own words for each one.
 class Problem extends Error {
-  constructor(status, code) { super(code); this.status = status; }
+  constructor(status, code, more) { super(code); this.status = status; this.more = more; }
 }
 const need = (ok, code, status = 400) => { if (!ok) throw new Problem(status, code); };
 const words = (value, max, code) => {
@@ -66,7 +66,7 @@ export function createApp({ db, password, now = () => new Date(), secure = true,
     res.set({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
     // Other sites cannot send JSON here from a visitor's browser.
     need(req.method === 'GET' || req.is('application/json'), 'json', 415);
-    need(store && signer, 'setup', 503);
+    if (!store || !signer) throw new Problem(503, 'setup', { missing: [!store && 'database', !signer && 'ADMIN_PASSWORD'].filter(Boolean) });
     next();
   });
   api.use(express.json({ limit: '1mb' }));
@@ -260,7 +260,7 @@ export function createApp({ db, password, now = () => new Date(), secure = true,
     if (res.headersSent) return next(err);
     const status = err instanceof Problem ? err.status : (err.status >= 400 && err.status < 500 ? err.status : 500);
     if (status === 500) console.error(err);
-    res.set('Cache-Control', 'no-store').status(status).json({ error: err instanceof Problem ? err.message : status === 500 ? 'server' : 'request' });
+    res.set('Cache-Control', 'no-store').status(status).json({ error: err instanceof Problem ? err.message : status === 500 ? 'server' : 'request', ...err.more });
   });
   return app;
 }

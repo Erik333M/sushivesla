@@ -70,9 +70,12 @@ export function local(file) {
 }
 
 export function openDb(env) {
-  const url = env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL;
-  const token = env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN;
-  if (url && token) return upstash(url, token);
+  // Vercel may put a prefix of the owner's choice before these names.
+  for (const key of Object.keys(env)) {
+    if (!/(^|_)(KV_REST_API|REDIS_REST)_URL$/.test(key)) continue;
+    const token = env[key.replace(/URL$/, 'TOKEN')];
+    if (env[key] && token) return upstash(env[key], token);
+  }
   // Vercel keeps no files between requests, so without a database orders cannot be taken there.
   return env.VERCEL ? null : local('data/db.json');
 }
